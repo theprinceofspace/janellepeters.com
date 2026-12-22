@@ -9,6 +9,14 @@
     <meta property="og:title" content="Where We've Wandered - Our Travel Adventures">
     <meta property="og:description" content="Explore our journey across countries, continents, and countless adventures together.">
     <meta property="og:type" content="website">
+    <meta property="og:url" content="https://janellepeters.com/">
+    <meta property="og:image" content="https://janellepeters.com/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Where We've Wandered: a world map dotted with the places we've traveled">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Where We've Wandered - Our Travel Adventures">
+    <meta name="twitter:image" content="https://janellepeters.com/og-image.png">
     <meta name="description" content="Interactive travel map showcasing adventures around the world with detailed journey logs and statistics.">
     
     <!-- Favicon -->
@@ -1490,30 +1498,22 @@
 
         async function loadCSVData() {
             try {
-                console.log('Starting to load CSV data...');
-                console.log('CSV URL:', CSV_URL);
                 
                 // Multiple cache-busting parameters to force fresh data
                 const cacheBuster = new Date().getTime();
                 const random = Math.random().toString(36).substring(7);
                 const url = CSV_URL + '&cb=' + cacheBuster + '&r=' + random;
                 
-                console.log('Fetching URL:', url);
                 
                 // Simple fetch without custom headers to avoid CORS issues
                 const response = await fetch(url, {
                     cache: 'no-store'
                 });
                 
-                console.log('Response status:', response.status);
-                console.log('Response ok:', response.ok);
                 
                 if (!response.ok) throw new Error('Failed to fetch CSV data: ' + response.status);
                 
                 const csvText = await response.text();
-                console.log('CSV loaded successfully at', new Date().toLocaleTimeString());
-                console.log('CSV length:', csvText.length, 'characters');
-                console.log('First 200 chars:', csvText.substring(0, 200));
                 
                 if (!csvText || csvText.length < 50) {
                     throw new Error('CSV appears to be empty or too short');
@@ -1523,23 +1523,18 @@
             } catch (error) {
                 console.error('Error loading CSV:', error);
                 console.error('Error stack:', error.stack);
-                document.getElementById('locations').innerHTML = 
+                document.getElementById('locations').innerHTML =
                     `<div class="error">
-                        <strong>Unable to load travel data.</strong><br>
-                        ${error.message}<br>
-                        Please check the browser console (F12) for more details.<br>
-                        <small>Make sure the Google Sheet is published to web as CSV.</small>
+                        <strong>We couldn't load the map right now.</strong><br>
+                        Please try again in a minute.
                     </div>`;
             }
         }
 
         function parseCSV(csvText) {
-            console.log('Starting to parse CSV...');
             const lines = csvText.trim().split('\n');
-            console.log('Total lines:', lines.length);
             
             const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-            console.log('Headers:', headers);
             
             locations = [];
             visitedCountries = new Set();
@@ -1624,9 +1619,6 @@
                 }
             });
 
-            console.log(`Parsed ${locations.length} locations`);
-            console.log(`Together countries: ${togetherCountries.size}, Janelle only: ${janelleOnlyCountries.size}, Jeff only: ${jeffOnlyCountries.size}`);
-            console.log(`Together states: ${togetherStates.size}, Janelle only: ${janelleOnlyStates.size}, Jeff only: ${jeffOnlyStates.size}`);
             
             if (locations.length === 0) {
                 console.error('No locations were parsed!');
@@ -1655,16 +1647,13 @@
                 hideLoading();
                 
                 // DEBUG: Show New York trips analysis
-                console.log('=== NEW YORK TRIPS ANALYSIS ===');
                 const nyLocations = locations.filter(loc => 
                     loc['Cities/Areas Visited'] && 
                     loc['Cities/Areas Visited'].toLowerCase().includes('new york')
                 );
                 
-                console.log(`Found ${nyLocations.length} New York entries in data:`);
                 nyLocations.forEach((loc, i) => {
                     const days = parseInt(loc.Days) || 0;
-                    console.log(`${i+1}. ${loc['Cities/Areas Visited']} - Start: ${loc.Start}, End: ${loc.End}, Days: ${days}, Traveler: ${loc.Traveler}`);
                 });
                 
                 // Group them by trip logic
@@ -1719,17 +1708,13 @@
                     nyTrips.push(currentNYTrip);
                 }
                 
-                console.log(`\nGrouped into ${nyTrips.length} trips:`);
                 nyTrips.forEach((trip, i) => {
                     const tripDays = Math.ceil((trip.endDate - trip.startDate) / (1000 * 60 * 60 * 24)) + 1;
                     const startStr = trip.startDate.toLocaleDateString('en-US');
                     const endStr = trip.endDate.toLocaleDateString('en-US');
-                    console.log(`\nTrip ${i+1}: ${startStr} - ${endStr} (${tripDays} days)`);
                     trip.destinations.forEach((dest, j) => {
-                        console.log(`  ${j+1}. ${dest['Cities/Areas Visited']} - ${dest.Start} to ${dest.End} (${dest.Days} days)`);
                     });
                 });
-                console.log('=== END NY ANALYSIS ===\n');
             }, 500);
         }
 
@@ -2008,14 +1993,10 @@
                         return name;
                     });
                     
-                    const startStr = trip.startDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
-                    const endStr = trip.endDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
-                    const dateStr = startStr === endStr ? startStr : `${startStr} - ${endStr}`;
-                    
+                    // Dates of upcoming trips are left off on purpose: they'd tell anyone when the house is empty
                     dashboardHTML += `
                         <div class="upcoming-trip">
                             <div class="trip-name">${destinations.join(' → ')}</div>
-                            <div class="trip-date">${dateStr}</div>
                         </div>`;
                 });
                 dashboardHTML += `</div>`;
@@ -2189,7 +2170,11 @@
                 const transportation = loc.Transportation || '';
                 
                 let dateStr = '';
-                if (start && end) {
+                const sp = start.split('/');
+                const isUpcoming = sp.length === 3 && new Date(sp[2], sp[0] - 1, sp[1]) > new Date();
+                if (isUpcoming) {
+                    dateStr = 'Coming up';  // no dates for future trips, on purpose
+                } else if (start && end) {
                     dateStr = `${start} - ${end}`;
                     if (days && days !== '0') dateStr += ` (${days} days)`;
                 } else if (start) {
@@ -2418,7 +2403,6 @@
                 map.fitBounds(bounds, { padding: [50, 50] });
             }
 
-            console.log(`Added ${processedCount} markers out of ${uniqueLocations.size} locations`);
         }
 
         async function geocodeLocation(city, state, country) {
@@ -2447,7 +2431,6 @@
                 if (data && data.length > 0) {
                     const lat = parseFloat(data[0].lat);
                     const lng = parseFloat(data[0].lon);
-                    console.log(`Geocoded: ${query} -> [${lat}, ${lng}]`);
                     return [lat, lng];
                 }
                 
@@ -2462,17 +2445,11 @@
         let stateLayers = { together: null, janelle: null, jeff: null };
         
         async function highlightVisitedRegions() {
-            console.log('Starting to highlight visited regions...');
-            console.log('Together countries:', Array.from(togetherCountries));
-            console.log('Janelle only countries:', Array.from(janelleOnlyCountries));
-            console.log('Jeff only countries:', Array.from(jeffOnlyCountries));
             
             try {
-                console.log('Loading countries GeoJSON...');
-                const countriesResponse = await fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json');
+                const countriesResponse = await fetch('/data/countries.geo.json');
                 const countriesData = await countriesResponse.json();
                 
-                console.log('Countries GeoJSON loaded, features:', countriesData.features.length);
                 
                 // Create separate layers for each category
                 const createCountryLayer = (categorySet, color, category) => {
@@ -2491,7 +2468,6 @@
                                 if (country === 'United States of America') continue;
                                 if (matchCountry(featureName, featureId, country)) {
                                     isInCategory = true;
-                                    console.log(`Highlighted ${featureName} as ${category}`);
                                     break;
                                 }
                             }
@@ -2515,11 +2491,9 @@
                 if (countryLayers.janelle) map.removeLayer(countryLayers.janelle);
                 if (countryLayers.jeff) map.removeLayer(countryLayers.jeff);
 
-                console.log('Loading US states GeoJSON...');
-                const statesResponse = await fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json');
+                const statesResponse = await fetch('/data/us-states.json');
                 const statesData = await statesResponse.json();
                 
-                console.log('States GeoJSON loaded, features:', statesData.features.length);
                 
                 // Create separate state layers for each category
                 const createStateLayer = (categorySet, color) => {
@@ -2547,7 +2521,6 @@
                 if (stateLayers.janelle) map.removeLayer(stateLayers.janelle);
                 if (stateLayers.jeff) map.removeLayer(stateLayers.jeff);
                 
-                console.log('Successfully added country and state highlighting');
             } catch (error) {
                 console.warn('Could not load GeoJSON for highlighting:', error);
             }
@@ -2622,7 +2595,6 @@
                 }
             }
             
-            console.log(`Toggled ${category} visibility: ${isVisible}`);
         }
 
         // Initialize map when page loads
@@ -3469,7 +3441,6 @@
                             text: `Check out my ${year} travel adventures!`,
                             files: [file]
                         }).catch(err => {
-                            console.log('Share cancelled or failed:', err);
                         });
                     } else {
                         // Fallback: download instead
