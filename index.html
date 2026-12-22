@@ -1191,7 +1191,10 @@
     
     <script>
         // Live Google Sheet CSV link
-        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQz_5nFML_i_0l2o1hlQ4a6OnhU-2jMv6cPKzv-JmXojt55bF2mWlkCDSgqHzrpL2ift7QqiknrO5AA/pub?gid=0&single=true&output=csv';
+        // The Apps Script in apps-script/Code.gs serves the sheet without upcoming trip dates.
+        // Paste its web app address here; until then the published sheet is used.
+        const SCRIPT_URL = '';
+        const CSV_URL = SCRIPT_URL || 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQz_5nFML_i_0l2o1hlQ4a6OnhU-2jMv6cPKzv-JmXojt55bF2mWlkCDSgqHzrpL2ift7QqiknrO5AA/pub?gid=0&single=true&output=csv';
         
         let map;
         let markers = [];
@@ -1502,7 +1505,7 @@
                 // Multiple cache-busting parameters to force fresh data
                 const cacheBuster = new Date().getTime();
                 const random = Math.random().toString(36).substring(7);
-                const url = CSV_URL + '&cb=' + cacheBuster + '&r=' + random;
+                const url = CSV_URL + (CSV_URL.includes('?') ? '&' : '?') + 'cb=' + cacheBuster + '&r=' + random;
                 
                 
                 // Simple fetch without custom headers to avoid CORS issues
@@ -1869,6 +1872,17 @@
             // Separate past and future trips
             const pastTrips = trips.filter(t => !t.isFuture);
             const futureTrips = trips.filter(t => t.isFuture);
+            // Upcoming trips from the Apps Script come without dates, grouped by trip number
+            const upcomingByTrip = new Map();
+            locations.filter(loc => loc.Upcoming === 'yes').filter(loc => {
+                const t = loc.Traveler || '', j = t.includes('Janelle'), f = t.includes('Jeff');
+                return (j && f && visibilityState.together) || (j && !f && visibilityState.janelle) || (!j && f && visibilityState.jeff);
+            }).forEach(loc => {
+                const id = loc.Trip || loc['Cities/Areas Visited'];
+                if (!upcomingByTrip.has(id)) upcomingByTrip.set(id, { destinations: [], isFuture: true });
+                upcomingByTrip.get(id).destinations.push(loc);
+            });
+            upcomingByTrip.forEach(t => futureTrips.push(t));
             
             // Calculate stats by year
             const yearStats = {};
@@ -2132,6 +2146,7 @@
             const sortedLocations = [...locations].sort((a, b) => {
                 // Parse dates to compare properly
                 const getDateValue = (loc) => {
+                    if (loc.Upcoming === 'yes') return Number.MAX_SAFE_INTEGER - Number(loc.Trip || 0);  // upcoming first
                     const start = loc.Start;
                     if (!start) return 0;
                     
@@ -2171,7 +2186,7 @@
                 
                 let dateStr = '';
                 const sp = start.split('/');
-                const isUpcoming = sp.length === 3 && new Date(sp[2], sp[0] - 1, sp[1]) > new Date();
+                const isUpcoming = loc.Upcoming === 'yes' || (sp.length === 3 && new Date(sp[2], sp[0] - 1, sp[1]) > new Date());
                 if (isUpcoming) {
                     dateStr = 'Coming up';  // no dates for future trips, on purpose
                 } else if (start && end) {
