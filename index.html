@@ -1191,12 +1191,9 @@
     
     <script>
         // Live Google Sheet CSV link
-        // The Apps Script in apps-script/Code.gs serves the sheet without upcoming trip dates.
-        // Paste its web app address here; until then the published sheet is used.
+        // The Apps Script in apps-script/Code.gs serves the (unpublished) sheet without upcoming trip dates.
         const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxq_sL_BBks5zxbwMVUlEvDhvdeD7uSBV6V3uV875Tch-gaSu5cX7boWryFSVIY2tW8vQ/exec';
-        // Fallback while switching over: the published sheet. Remove once the sheet is unpublished.
-        const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQz_5nFML_i_0l2o1hlQ4a6OnhU-2jMv6cPKzv-JmXojt55bF2mWlkCDSgqHzrpL2ift7QqiknrO5AA/pub?gid=0&single=true&output=csv';
-        const CSV_URL = SCRIPT_URL || SHEET_URL;
+        const CSV_URL = SCRIPT_URL;
         
         let map;
         let markers = [];
@@ -1511,15 +1508,7 @@
                 
                 
                 // Simple fetch without custom headers to avoid CORS issues
-                let response = null;
-                try {
-                    response = await fetch(url, { cache: 'no-store' });
-                    if (!response.ok) throw new Error('script ' + response.status);
-                } catch (e) {
-                    if (CSV_URL === SHEET_URL) throw e;
-                    console.warn('Apps Script failed, using the published sheet instead:', e);
-                    response = await fetch(SHEET_URL + '&cb=' + cacheBuster, { cache: 'no-store' });
-                }
+                const response = await fetch(url, { cache: 'no-store' });
                 
                 
                 if (!response.ok) throw new Error('Failed to fetch CSV data: ' + response.status);
