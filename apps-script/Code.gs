@@ -1,3 +1,5 @@
+/** @OnlyCurrentDoc */
+
 /**
  * Where We've Wandered: serves the travel sheet to janellepeters.com.
  *
@@ -7,6 +9,8 @@
  * tell from the website when the house will be empty.
  *
  * Changes to the sheet show up on the website right away. Nothing else needs to change.
+ *
+ * Permissions: appsscript.json limits this script to the one spreadsheet it's attached to.
  */
 
 // Columns the website uses. Anything else in the sheet is never sent.
